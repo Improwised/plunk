@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.20.0](https://github.com/useplunk/plunk/compare/v0.19.0...v0.20.0) (2026-12-07)
+
+
+### Features
+
+* **i18n:** add Arabic (ar) translation ([b1883df](https://github.com/useplunk/plunk/commit/b1883dfaf5422f0761f60b18381e35ecd685500a))
+* **i18n:** add Arabic (ar) translation ([7455096](https://github.com/useplunk/plunk/commit/745509674a911a64205bf34aa8805790b3dd7574))
+* **web:** redesign domain setup and add zone file export ([#612](https://github.com/useplunk/plunk/issues/612)) ([7087702](https://github.com/useplunk/plunk/commit/7087702fa1a2236cb1becfdfe1ad7737df83931e))
+
+
+### Bug Fixes
+
+* **activity:** exclude inbound emails from activity stats ([d260a46](https://github.com/useplunk/plunk/commit/d260a46875872693b83af9027cb6e21c43af4407))
+* **activity:** exclude inbound emails from activity stats ([40bb67b](https://github.com/useplunk/plunk/commit/40bb67b9ada596360070d0c14e6d99c05c4ec92a))
+* **security:** exclude inbound emails from bounce and complaint rates ([2eb24ac](https://github.com/useplunk/plunk/commit/2eb24ac0a2b548f097dd017ab4d0b24d3c4f0fe8))
+* **security:** exclude inbound emails from bounce and complaint rates ([45ee6c3](https://github.com/useplunk/plunk/commit/45ee6c372bdcee72d757f80c04bb045e9032d878))
+* **smtp:** relay List-* and Sender headers and inline images as sent ([0b07471](https://github.com/useplunk/plunk/commit/0b0747111f59f58516466f91b54fcbf7bdac0719))
+* **smtp:** relay List-* and Sender headers and inline images as sent ([0c00255](https://github.com/useplunk/plunk/commit/0c0025571d21f5b0c8d3e78d2661fb61c2b97ec8)), closes [#635](https://github.com/useplunk/plunk/issues/635)
+* **web:** onboarding says three DNS records ([3e89463](https://github.com/useplunk/plunk/commit/3e8946320a02934ec37072d1238e87c9633e818d))
+* **web:** sandbox the email editor preview iframes ([8cf1f68](https://github.com/useplunk/plunk/commit/8cf1f685b36076a546f72a237ef25ba269499a00))
+
+
+### Code Refactoring
+
+* **activity:** use EmailSourceType enum for inbound filter ([632752d](https://github.com/useplunk/plunk/commit/632752dde72802cf34fe53d8508c9a153f643c89))
+
 ## [0.19.0](https://github.com/useplunk/plunk/compare/v0.18.0...v0.19.0) (2026-12-04)
 
 
