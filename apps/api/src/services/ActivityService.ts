@@ -1,5 +1,5 @@
 import {EmailSourceType, EmailStatus, Prisma} from '@plunk/db';
-import type {Activity, ActivityStats, CursorPaginatedResponse} from '@plunk/types';
+import type {Activity, ActivityStats, CursorPaginatedResponse, EmailPreview} from '@plunk/types';
 import {ActivityType} from '@plunk/types';
 import signale from 'signale';
 
@@ -158,22 +158,56 @@ export class ActivityService {
   }
 
   /**
-   * The body of one email in the feed, for its preview.
+   * The body of one email in the feed and the files sent with it, for its preview.
    *
    * Kept out of the feed itself: bodies are full HTML documents, the feed repeats each
    * email once per lifecycle step, and it is polled. Only the preview reads a body.
+   *
+   * Attachments are stored as base64 on the email, megabytes at a time, so Postgres reduces
+   * them to a name and a size. getEmailAttachment reads the content of one.
    */
-  public static async getEmailBody(projectId: string, emailId: string): Promise<{body: string}> {
-    const email = await prisma.email.findFirst({
-      where: {id: emailId, projectId},
-      select: {body: true},
-    });
+  public static async getEmailPreview(projectId: string, emailId: string): Promise<EmailPreview> {
+    const [email] = await prisma.$queryRaw<EmailPreview[]>`
+      SELECT e."body", COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'filename', a.file->>'filename',
+            'size', length(rtrim(a.file->>'content', '=')) * 3 / 4
+          ) ORDER BY a.position
+        )
+        FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(e."attachments") = 'array' THEN e."attachments" ELSE '[]'::jsonb END
+        ) WITH ORDINALITY AS a(file, position)
+      ), '[]'::jsonb) AS "attachments"
+      FROM "emails" e
+      WHERE e."id" = ${emailId} AND e."projectId" = ${projectId}`;
 
     if (!email) {
       throw new HttpException(404, 'Email not found');
     }
 
     return email;
+  }
+
+  /**
+   * The content of one file sent with an email, by its position in the preview's list
+   */
+  public static async getEmailAttachment(projectId: string, emailId: string, index: number): Promise<Buffer> {
+    // Postgres counts a negative index from the end, and takes no more than an int4
+    const valid = Number.isInteger(index) && index >= 0 && index <= 0x7fffffff;
+
+    const [attachment] = valid
+      ? await prisma.$queryRaw<{content: string | null}[]>`
+          SELECT e."attachments"->${index}::int->>'content' AS "content"
+          FROM "emails" e
+          WHERE e."id" = ${emailId} AND e."projectId" = ${projectId}`
+      : [];
+
+    if (typeof attachment?.content !== 'string') {
+      throw new HttpException(404, 'Attachment not found');
+    }
+
+    return Buffer.from(attachment.content, 'base64');
   }
 
   /**
@@ -612,7 +646,7 @@ export class ActivityService {
       orderBy: {createdAt: 'desc'},
       take: limit,
       // An explicit select, so the stored body is never read: it is the widest column by far
-      // and only the preview needs it (see getEmailBody)
+      // and only the preview needs it (see getEmailPreview)
       select: {
         id: true,
         contactId: true,

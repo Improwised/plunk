@@ -71,6 +71,24 @@ export class network {
   }
 
   /**
+   * Fetch a file. The API needs the project header, so a plain link cannot download it
+   */
+  public static async download(path: string): Promise<Blob> {
+    const activeProjectId = localStorage.getItem('activeProjectId');
+
+    const response = await fetch(API_URI + path, {
+      headers: activeProjectId ? {'X-Project-Id': activeProjectId} : {},
+      credentials: 'include',
+    });
+
+    if (!response.ok) {
+      throw new Error('The file could not be downloaded');
+    }
+
+    return response.blob();
+  }
+
+  /**
    * Upload file using FormData (multipart/form-data)
    * Used for file uploads where Content-Type must be set by browser
    */

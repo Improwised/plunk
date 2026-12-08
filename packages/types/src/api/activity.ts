@@ -27,6 +27,19 @@ export interface Activity {
   metadata: Record<string, unknown>;
 }
 
+/** A file sent with an email, as its preview lists it */
+export interface EmailPreviewAttachment {
+  filename: string;
+  /** In bytes */
+  size: number;
+}
+
+export interface EmailPreview {
+  body: string;
+  /** In stored order: the position is the index the download endpoint takes */
+  attachments: EmailPreviewAttachment[];
+}
+
 /**
  * Activity statistics for dashboard
  */
