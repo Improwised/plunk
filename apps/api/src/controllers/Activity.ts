@@ -106,16 +106,39 @@ export class Activity {
 
   /**
    * GET /activity/emails/:id
-   * Get the body of an email in the feed, for its preview
+   * Get the body of an email in the feed and the list of its attachments, for its preview
    */
   @Get('emails/:id')
   @Middleware([requireAuth, requireEmailVerified])
   @CatchAsync
-  public async getEmailBody(req: Request, res: Response, _next: NextFunction) {
+  public async getEmailPreview(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const email = await ActivityService.getEmailBody(auth.projectId, req.params.id as string);
+    const email = await ActivityService.getEmailPreview(auth.projectId, req.params.id as string);
 
     return res.status(200).json(email);
+  }
+
+  /**
+   * GET /activity/emails/:id/attachments/:index
+   * Download one attachment of an email, by its position in the preview's list
+   */
+  @Get('emails/:id/attachments/:index')
+  @Middleware([requireAuth, requireEmailVerified])
+  @CatchAsync
+  public async getEmailAttachment(req: Request, res: Response, _next: NextFunction) {
+    const auth = res.locals.auth;
+    const content = await ActivityService.getEmailAttachment(
+      auth.projectId,
+      req.params.id as string,
+      Number(req.params.index),
+    );
+
+    // Always a download, never the stored type: an HTML or SVG file must not run on this origin
+    return res
+      .status(200)
+      .set({'Content-Disposition': 'attachment', 'Cache-Control': 'private, no-store'})
+      .type('application/octet-stream')
+      .send(content);
   }
 
   /**
