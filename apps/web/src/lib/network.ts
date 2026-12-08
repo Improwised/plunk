@@ -1,4 +1,4 @@
-import type {infer as ZodInfer, ZodSchema} from 'zod';
+import type {infer as ZodInfer, ZodType} from 'zod';
 
 import {API_URI} from './constants';
 
@@ -8,9 +8,7 @@ interface Json {
 
 type JsonArray = (string | number | boolean | Date | Json | JsonArray)[];
 
-interface TypedSchema extends ZodSchema {
-  _type: unknown;
-}
+type TypedSchema = ZodType;
 
 interface ApiResponse {
   message?: string;

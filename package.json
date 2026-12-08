@@ -32,9 +32,9 @@
     "uuid@npm:^10.0.0": "^11.1.1",
     "ws": "^8.23.1",
     "yaml@npm:2.8.0": "^2.8.3",
-    "terser": "^5.51.3"
+    "terser": "^5.51.3",
+    "zod": "^4.6.7"
   },
-  "//zod": "apps/mcp needs zod 4 (the MCP SDK requires it) while the rest of the monorepo is on zod 3. Declaring zod 3 here keeps it as the hoisted root copy so packages that import zod without declaring it — @hookform/resolvers in web, and anything else that relies on hoisting — keep resolving 3. zod 4 nests under apps/mcp. Remove this only when the whole repo moves to zod 4.",
   "devDependencies": {
     "@eslint/js": "^9.39.1",
     "@formatjs/cli": "^6.7.4",
@@ -55,7 +55,7 @@
     "typescript-eslint": "^8.48.0",
     "vitest": "^4.1.11",
     "vitest-mock-extended": "^3.1.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=24.22.1"

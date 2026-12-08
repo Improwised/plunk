@@ -42,7 +42,7 @@ import {
 import {MembershipSchemas} from '@plunk/shared';
 import {MoreVertical, Trash2, UserMinus, UserPlus} from 'lucide-react';
 import {AnimatePresence, motion} from 'framer-motion';
-import {useForm} from 'react-hook-form';
+import {type Resolver, useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {z} from 'zod';
 import {network} from '../lib/network';
@@ -77,7 +77,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
   const canManageMembers = currentUserRole === 'OWNER' || currentUserRole === 'ADMIN';
 
   const form = useForm<AddMemberForm>({
-    resolver: zodResolver(MembershipSchemas.addMember),
+    resolver: zodResolver(MembershipSchemas.addMember) as Resolver<AddMemberForm>,
     defaultValues: {
       email: '',
       role: 'MEMBER',

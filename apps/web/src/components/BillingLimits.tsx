@@ -1,5 +1,5 @@
 import {memo, useEffect, useMemo, useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {type Resolver, useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {BillingLimitSchemas} from '@plunk/shared';
 import {
@@ -74,7 +74,8 @@ export function BillingLimits({projectId, tier, billingEnabled}: BillingLimitsPr
   const {limitsData, isLoading, mutate} = useBillingLimits(projectId, billingEnabled);
 
   const form = useForm<LimitsFormValues>({
-    resolver: zodResolver(BillingLimitSchemas.update),
+    // The schema coerces, so its input type is unknown; the form only ever holds numbers or null
+    resolver: zodResolver(BillingLimitSchemas.update) as Resolver<LimitsFormValues>,
     defaultValues: {
       workflows: null,
       campaigns: null,

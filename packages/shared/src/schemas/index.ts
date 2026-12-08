@@ -13,9 +13,12 @@ import {
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.date()]);
 type Literal = z.infer<typeof literalSchema>;
 type Json = Literal | {[key: string]: Json} | Json[];
-const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(jsonSchema)]));
+const jsonSchema: z.ZodType<Json> = z.lazy(() =>
+  z.union([literalSchema, z.array(jsonSchema), z.record(z.string(), jsonSchema)]),
+);
 
-const uuid = z.string().uuid();
+// guid, not uuid: since Zod 4, uuid() also checks the RFC version bits and would refuse ids it used to accept
+const uuid = z.guid('Invalid uuid');
 const email = z.string().email();
 
 export const UtilitySchemas = {
@@ -413,12 +416,12 @@ export const WorkflowStepConfigSchemas = {
   webhook: z.object({
     url: z.string().url(),
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).default('POST'),
-    headers: z.record(z.string()).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
     body: jsonSchema.optional(),
   }),
   updateContact: z
     .object({
-      updates: z.record(z.any()).optional(),
+      updates: z.record(z.string(), z.any()).optional(),
       subscriptionAction: z.enum(['none', 'subscribe', 'unsubscribe']).optional(),
     })
     .refine(
@@ -502,23 +505,21 @@ export const CampaignSchemas = {
   }),
 } as const;
 
-const throttleWindow = z
-  .string()
-  .transform((value, ctx) => {
-    const seconds = parseDuration(value);
+const throttleWindow = z.string().transform((value, ctx) => {
+  const seconds = parseDuration(value);
 
-    if (seconds === null) {
-      ctx.addIssue({code: z.ZodIssueCode.custom, message: 'Use a duration like "30m", "24h" or "7d"'});
-      return z.NEVER;
-    }
+  if (seconds === null) {
+    ctx.addIssue({code: 'custom', message: 'Use a duration like "30m", "24h" or "7d"'});
+    return z.NEVER;
+  }
 
-    if (seconds < MIN_THROTTLE_WINDOW_SECONDS || seconds > MAX_THROTTLE_WINDOW_SECONDS) {
-      ctx.addIssue({code: z.ZodIssueCode.custom, message: 'The throttle window must be between 1 minute and 365 days'});
-      return z.NEVER;
-    }
+  if (seconds < MIN_THROTTLE_WINDOW_SECONDS || seconds > MAX_THROTTLE_WINDOW_SECONDS) {
+    ctx.addIssue({code: 'custom', message: 'The throttle window must be between 1 minute and 365 days'});
+    return z.NEVER;
+  }
 
-    return seconds;
-  });
+  return seconds;
+});
 
 /**
  * `delivery.at`: an ISO 8601 date with a timezone, at most MAX_SCHEDULE_DAYS ahead. Parses to
@@ -534,7 +535,7 @@ const scheduledAt = z
 
     if (at.getTime() > latest) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: `Emails can be scheduled up to ${MAX_SCHEDULE_DAYS} days ahead`,
       });
       return z.NEVER;
@@ -640,7 +641,12 @@ export const ActionSchemas = {
           ]),
         ),
       ]),
-      subject: z.string().min(1).max(998).regex(/^[^\r\n]*$/, 'Subject contains invalid characters').optional(),
+      subject: z
+        .string()
+        .min(1)
+        .max(998)
+        .regex(/^[^\r\n]*$/, 'Subject contains invalid characters')
+        .optional(),
       body: z.string().min(1).optional(),
       template: uuid.optional(),
       subscribed: z.boolean().optional(),
@@ -651,20 +657,16 @@ export const ActionSchemas = {
             email, // Simple email string (backward compatible)
             z.object({
               // Object with name and email
-              name: z.string().regex(/^[^\r\n]*$/, 'Name contains invalid characters').optional(),
+              name: z
+                .string()
+                .regex(/^[^\r\n]*$/, 'Name contains invalid characters')
+                .optional(),
               email: email,
             }),
           ],
           {
-            errorMap: (issue, ctx) => {
-              if (issue.code === z.ZodIssueCode.invalid_union) {
-                return {
-                  message:
-                    'Invalid "from" field. Expected a valid email string (e.g., "hello@example.com") or an object with an email field and optional name (e.g., {email: "hello@example.com", name: "My App"})',
-                };
-              }
-              return {message: ctx.defaultError};
-            },
+            error:
+              'Invalid "from" field. Expected a valid email string (e.g., "hello@example.com") or an object with an email field and optional name (e.g., {email: "hello@example.com", name: "My App"})',
           },
         )
         .optional(),
@@ -672,24 +674,32 @@ export const ActionSchemas = {
       headers: z
         .record(
           z.string().regex(/^[^\r\n]+$/, 'Header key contains invalid characters'),
-          z.string().max(998).regex(/^[^\r\n]*$/, 'Header value contains invalid characters'),
+          z
+            .string()
+            .max(998)
+            .regex(/^[^\r\n]*$/, 'Header value contains invalid characters'),
         )
         .optional(),
       data: jsonSchema.optional(),
       attachments: z
         .array(
-          z.object({
-            filename: z.string().min(1).max(255).regex(/^[^\r\n"]+$/, 'Filename contains invalid characters'),
-            content: z.string().min(1), // Base64 encoded file content
-            contentType: z.string().min(1).max(255),
-            contentId: z
-              .string()
-              .min(1)
-              .max(255)
-              .regex(/^[^<>\r\n]+$/, 'Content ID cannot contain <, >, \\r, or \\n')
-              .optional(),
-            disposition: z.enum(['attachment', 'inline']).default('attachment'),
-          })
+          z
+            .object({
+              filename: z
+                .string()
+                .min(1)
+                .max(255)
+                .regex(/^[^\r\n"]+$/, 'Filename contains invalid characters'),
+              content: z.string().min(1), // Base64 encoded file content
+              contentType: z.string().min(1).max(255),
+              contentId: z
+                .string()
+                .min(1)
+                .max(255)
+                .regex(/^[^<>\r\n]+$/, 'Content ID cannot contain <, >, \\r, or \\n')
+                .optional(),
+              disposition: z.enum(['attachment', 'inline']).default('attachment'),
+            })
             .refine(data => data.disposition !== 'inline' || !!data.contentId, {
               message: 'Content ID is required when disposition is inline',
               path: ['contentId'],
@@ -703,7 +713,7 @@ export const ActionSchemas = {
       // Validate that either template or subject+body are provided
       if (!data.template && !(data.subject && data.body)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'Either template ID or both subject and body are required',
           path: ['template'],
         });
@@ -714,7 +724,7 @@ export const ActionSchemas = {
       // unrelated emails.
       if (data.delivery?.throttle && !data.template && !data.delivery.throttle.key) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'Sends without a template need delivery.throttle.key to name what is being throttled',
           path: ['delivery', 'throttle', 'key'],
         });
@@ -727,7 +737,7 @@ export const ActionSchemas = {
         const totalBase64Length = data.attachments.reduce((sum, att) => sum + att.content.length, 0);
         if (totalBase64Length > maxBase64Length) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             message: `Total attachment size must not exceed ${maxSizeMb}MB`,
             path: ['attachments'],
           });

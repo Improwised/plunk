@@ -240,7 +240,7 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
 
   // Handle Zod validation errors
   if (error instanceof ZodError) {
-    const fieldErrors: FieldError[] = error.errors.map(err => ({
+    const fieldErrors: FieldError[] = error.issues.map(err => ({
       field: err.path.join('.'),
       message: err.message,
       code: err.code,
