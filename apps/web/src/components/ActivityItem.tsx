@@ -624,16 +624,12 @@ function FeedEmailPreview({
   const {data, error} = useSWR<EmailPreview>(`/activity/emails/${emailId}`, {revalidateOnFocus: false});
 
   const download = async (index: number, filename: string) => {
-    try {
-      const url = URL.createObjectURL(await network.download(`/activity/emails/${emailId}/attachments/${index}`));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The file could not be downloaded');
-    }
+    const url = URL.createObjectURL(await network.download(`/activity/emails/${emailId}/attachments/${index}`));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   return (

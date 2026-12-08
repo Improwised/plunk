@@ -1,6 +1,6 @@
-import {Dialog, DialogContent, DialogDescription, DialogTitle, IconSpinner, cn} from '@plunk/ui';
+import {Button, Dialog, DialogContent, DialogDescription, DialogTitle, IconSpinner, cn} from '@plunk/ui';
 import type {EmailPreviewAttachment} from '@plunk/types';
-import {Download} from 'lucide-react';
+import {AlertCircle, Check, Download} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
 import {wrapEmailWithStyles} from '../lib/emailStyles';
@@ -15,7 +15,8 @@ export interface EmailPreviewModalProps {
   /** The body could not be loaded */
   failed?: boolean;
   attachments?: EmailPreviewAttachment[];
-  onDownload?: (index: number, filename: string) => void;
+  /** Rejects when the file could not be downloaded */
+  onDownload?: (index: number, filename: string) => Promise<void>;
   from?: string;
   fromName?: string;
   replyTo?: string;
@@ -103,20 +104,11 @@ export function EmailPreviewModal({
                 </div>
               </div>
 
-              {attachments.length > 0 && (
+              {attachments.length > 0 && onDownload && (
                 <ul aria-label="Attachments" className="mt-4 flex flex-wrap gap-2">
-                  {attachments.map(({filename, size}, index) => (
+                  {attachments.map((attachment, index) => (
                     <li key={index} className="max-w-full">
-                      <button
-                        type="button"
-                        onClick={() => onDownload?.(index, filename)}
-                        title={`Download ${filename}`}
-                        className="flex max-w-full items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs text-neutral-700 hover:bg-neutral-50"
-                      >
-                        <Download aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate font-medium">{filename}</span>
-                        <span className="shrink-0 text-neutral-500">{formatSize(size)}</span>
-                      </button>
+                      <AttachmentButton {...attachment} onDownload={() => onDownload(index, attachment.filename)} />
                     </li>
                   ))}
                 </ul>
@@ -136,6 +128,93 @@ export function EmailPreviewModal({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type DownloadState = 'idle' | 'downloading' | 'done' | 'failed';
+
+/**
+ * Downloads one file. The browser's own download notice is easy to miss, so the button says
+ * what is happening, and ignores clicks until that is over: a second click would save the
+ * file twice.
+ */
+function AttachmentButton({filename, size, onDownload}: EmailPreviewAttachment & {onDownload: () => Promise<void>}) {
+  const [state, setState] = useState<DownloadState>('idle');
+  // State updates too late to stop the second click of a double-click
+  const busy = useRef(false);
+
+  useEffect(() => {
+    if (state !== 'done') return;
+    const timer = setTimeout(() => {
+      busy.current = false;
+      setState('idle');
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  const download = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setState('downloading');
+    try {
+      await onDownload();
+      setState('done');
+    } catch {
+      busy.current = false;
+      setState('failed');
+    }
+  };
+
+  const inactive = state === 'downloading' || state === 'done';
+  const status = {
+    idle: formatSize(size),
+    downloading: 'Downloading…',
+    done: 'Downloaded',
+    failed: 'Download failed. Try again',
+  }[state];
+
+  return (
+    <>
+      {/* aria-disabled, not disabled: a disabled button drops keyboard focus */}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={download}
+        aria-disabled={inactive || undefined}
+        aria-busy={state === 'downloading' || undefined}
+        title={filename}
+        className={cn(
+          'h-auto min-h-11 max-w-full justify-start gap-3 px-3 py-1.5 text-left hover:border-neutral-300',
+          inactive && 'cursor-default hover:border-neutral-200 hover:bg-white motion-safe:active:scale-100',
+          state === 'failed' && 'border-red-300 hover:border-red-400',
+        )}
+      >
+        {state === 'downloading' ? (
+          <IconSpinner size="sm" />
+        ) : state === 'done' ? (
+          <Check aria-hidden className="text-green-700" />
+        ) : state === 'failed' ? (
+          <AlertCircle aria-hidden className="text-red-700" />
+        ) : (
+          <Download aria-hidden />
+        )}
+        <span className="min-w-24">
+          <span className="sr-only">Download </span>
+          <span className="block truncate">{filename}</span>
+          <span
+            className={cn(
+              'block text-xs font-normal',
+              state === 'failed' ? 'text-red-700' : state === 'done' ? 'text-green-700' : 'text-neutral-600',
+            )}
+          >
+            {status}
+          </span>
+        </span>
+      </Button>
+      <span className="sr-only" aria-live="polite">
+        {state !== 'idle' && `${filename}: ${status}`}
+      </span>
+    </>
   );
 }
 
