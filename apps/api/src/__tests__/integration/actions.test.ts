@@ -53,7 +53,7 @@ describe('Actions API Integration Tests', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.errors.some(e => e.path.includes('to'))).toBe(true);
+        expect(result.error.issues.some(e => e.path.includes('to'))).toBe(true);
       }
     });
 
@@ -66,7 +66,7 @@ describe('Actions API Integration Tests', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.errors.some(e => e.message.includes('template'))).toBe(true);
+        expect(result.error.issues.some(e => e.message.includes('template'))).toBe(true);
       }
     });
 
@@ -78,7 +78,7 @@ describe('Actions API Integration Tests', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.errors.some(e => e.path.includes('event'))).toBe(true);
+        expect(result.error.issues.some(e => e.path.includes('event'))).toBe(true);
       }
     });
 
