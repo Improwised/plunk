@@ -1,4 +1,6 @@
 import {Dialog, DialogContent, DialogDescription, DialogTitle, IconSpinner, cn} from '@plunk/ui';
+import type {EmailPreviewAttachment} from '@plunk/types';
+import {Download} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
 import {wrapEmailWithStyles} from '../lib/emailStyles';
@@ -12,6 +14,8 @@ export interface EmailPreviewModalProps {
   body: string | undefined;
   /** The body could not be loaded */
   failed?: boolean;
+  attachments?: EmailPreviewAttachment[];
+  onDownload?: (index: number, filename: string) => void;
   from?: string;
   fromName?: string;
   replyTo?: string;
@@ -36,6 +40,8 @@ export function EmailPreviewModal({
   subject,
   body,
   failed,
+  attachments = [],
+  onDownload,
   from,
   fromName,
   replyTo,
@@ -96,6 +102,25 @@ export function EmailPreviewModal({
                   )}
                 </div>
               </div>
+
+              {attachments.length > 0 && (
+                <ul aria-label="Attachments" className="mt-4 flex flex-wrap gap-2">
+                  {attachments.map(({filename, size}, index) => (
+                    <li key={index} className="max-w-full">
+                      <button
+                        type="button"
+                        onClick={() => onDownload?.(index, filename)}
+                        title={`Download ${filename}`}
+                        className="flex max-w-full items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs text-neutral-700 hover:bg-neutral-50"
+                      >
+                        <Download aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate font-medium">{filename}</span>
+                        <span className="shrink-0 text-neutral-500">{formatSize(size)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </header>
 
             {body !== undefined ? (
@@ -168,6 +193,10 @@ function EmailBody({html}: {html: string}) {
       style={{height}}
     />
   );
+}
+
+function formatSize(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function withNewTabLinks(document: string): string {

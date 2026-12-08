@@ -1,4 +1,4 @@
-import type {Activity} from '@plunk/types';
+import type {Activity, EmailPreview} from '@plunk/types';
 import {Badge, Button, cn, ConfirmDialog} from '@plunk/ui';
 import dayjs from 'dayjs';
 import {
@@ -617,8 +617,32 @@ export const ActivityItem = memo(function ActivityItem({activity, status = 'comp
  * The feed leaves email bodies out, since they are full HTML documents repeated once per
  * lifecycle step on every poll. The preview fetches the one it shows when it opens.
  */
-function FeedEmailPreview({emailId, ...props}: {emailId: string} & Omit<EmailPreviewModalProps, 'body' | 'failed'>) {
-  const {data, error} = useSWR<{body: string}>(`/activity/emails/${emailId}`, {revalidateOnFocus: false});
+function FeedEmailPreview({
+  emailId,
+  ...props
+}: {emailId: string} & Omit<EmailPreviewModalProps, 'body' | 'failed' | 'attachments' | 'onDownload'>) {
+  const {data, error} = useSWR<EmailPreview>(`/activity/emails/${emailId}`, {revalidateOnFocus: false});
 
-  return <EmailPreviewModal {...props} body={data?.body} failed={!!error} />;
+  const download = async (index: number, filename: string) => {
+    try {
+      const url = URL.createObjectURL(await network.download(`/activity/emails/${emailId}/attachments/${index}`));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The file could not be downloaded');
+    }
+  };
+
+  return (
+    <EmailPreviewModal
+      {...props}
+      body={data?.body}
+      failed={!!error}
+      attachments={data?.attachments}
+      onDownload={download}
+    />
+  );
 }
