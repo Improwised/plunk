@@ -329,9 +329,7 @@ describe('ActivityService - workflow activity', () => {
 
     // The dashboard continues from a cursor at its window's start, without a startDate
     const windowStart = Date.now() - 30 * DAY;
-    const next = await ActivityService.getActivities(projectId, 50, `${windowStart}_`, [
-      ActivityType.WORKFLOW_STARTED,
-    ]);
+    const next = await ActivityService.getActivities(projectId, 50, `${windowStart}_`, [ActivityType.WORKFLOW_STARTED]);
     expect(next.data.map(activity => activity.id)).toEqual([`${old.id}_started`]);
   });
 });
