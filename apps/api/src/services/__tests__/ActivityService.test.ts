@@ -429,3 +429,77 @@ describe('getStats with inbound rows', () => {
     expect(stats.clickRate).toBe(100);
   });
 });
+
+describe('ActivityService - email preview attachments', () => {
+  const prisma = getPrismaClient();
+  const pdf = Buffer.from('%PDF-1.4 invoice');
+  const logo = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]);
+  let projectId: string;
+  let contactId: string;
+
+  const createEmail = (attachments?: object[]) =>
+    prisma.email.create({
+      data: {
+        projectId,
+        contactId,
+        subject: 'Invoice',
+        body: '<p>hi</p>',
+        from: 'a@plunk.test',
+        sourceType: 'TRANSACTIONAL',
+        attachments,
+      },
+    });
+
+  beforeEach(async () => {
+    const {project} = await factories.createUserWithProject();
+    projectId = project.id;
+    contactId = (await factories.createContact({projectId})).id;
+  });
+
+  it('lists attachments in order with their size, without their content', async () => {
+    const email = await createEmail([
+      {filename: 'invoice.pdf', content: pdf.toString('base64'), contentType: 'application/pdf'},
+      {filename: 'logo.png', content: logo.toString('base64'), contentType: 'image/png', disposition: 'inline'},
+    ]);
+
+    expect(await ActivityService.getEmailPreview(projectId, email.id)).toEqual({
+      body: '<p>hi</p>',
+      attachments: [
+        {filename: 'invoice.pdf', size: pdf.length},
+        {filename: 'logo.png', size: logo.length},
+      ],
+    });
+  });
+
+  it('returns an empty list for an email without attachments', async () => {
+    const email = await createEmail();
+
+    expect(await ActivityService.getEmailPreview(projectId, email.id)).toEqual({body: '<p>hi</p>', attachments: []});
+  });
+
+  it('returns the bytes of one attachment', async () => {
+    const email = await createEmail([
+      {filename: 'invoice.pdf', content: pdf.toString('base64'), contentType: 'application/pdf'},
+      {filename: 'logo.png', content: logo.toString('base64'), contentType: 'image/png'},
+    ]);
+
+    expect(await ActivityService.getEmailAttachment(projectId, email.id, 1)).toEqual(logo);
+  });
+
+  it('does not find an attachment that is missing, or an index that is not one', async () => {
+    const email = await createEmail([{filename: 'a.txt', content: 'aGk=', contentType: 'text/plain'}]);
+
+    // Postgres counts a negative JSON index from the end, so -1 would return the last file
+    for (const index of [1, -1, 0.5, NaN, 2 ** 40]) {
+      await expect(ActivityService.getEmailAttachment(projectId, email.id, index)).rejects.toMatchObject({code: 404});
+    }
+  });
+
+  it('keeps emails and attachments within their project', async () => {
+    const email = await createEmail([{filename: 'a.txt', content: 'aGk=', contentType: 'text/plain'}]);
+    const {project: other} = await factories.createUserWithProject();
+
+    await expect(ActivityService.getEmailPreview(other.id, email.id)).rejects.toMatchObject({code: 404});
+    await expect(ActivityService.getEmailAttachment(other.id, email.id, 0)).rejects.toMatchObject({code: 404});
+  });
+});
