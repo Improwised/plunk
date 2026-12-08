@@ -13,9 +13,10 @@ import {
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.date()]);
 type Literal = z.infer<typeof literalSchema>;
 type Json = Literal | {[key: string]: Json} | Json[];
-const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(jsonSchema)]));
+const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(z.string(), jsonSchema)]));
 
-const uuid = z.string().uuid();
+// guid, not uuid: since Zod 4, uuid() also checks the RFC version bits and would refuse ids it used to accept
+const uuid = z.guid('Invalid uuid');
 const email = z.string().email();
 
 export const UtilitySchemas = {
@@ -441,12 +442,12 @@ export const WorkflowStepConfigSchemas = {
   webhook: z.object({
     url: z.string().url(),
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).default('POST'),
-    headers: z.record(z.string()).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
     body: jsonSchema.optional(),
   }),
   updateContact: z
     .object({
-      updates: z.record(z.any()).optional(),
+      updates: z.record(z.string(), z.any()).optional(),
       subscriptionAction: z.enum(['none', 'subscribe', 'unsubscribe']).optional(),
     })
     .refine(
@@ -536,12 +537,12 @@ const throttleWindow = z
     const seconds = parseDuration(value);
 
     if (seconds === null) {
-      ctx.addIssue({code: z.ZodIssueCode.custom, message: 'Use a duration like "30m", "24h" or "7d"'});
+      ctx.addIssue({code: 'custom', message: 'Use a duration like "30m", "24h" or "7d"'});
       return z.NEVER;
     }
 
     if (seconds < MIN_THROTTLE_WINDOW_SECONDS || seconds > MAX_THROTTLE_WINDOW_SECONDS) {
-      ctx.addIssue({code: z.ZodIssueCode.custom, message: 'The throttle window must be between 1 minute and 365 days'});
+      ctx.addIssue({code: 'custom', message: 'The throttle window must be between 1 minute and 365 days'});
       return z.NEVER;
     }
 
@@ -562,7 +563,7 @@ const scheduledAt = z
 
     if (at.getTime() > latest) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: `Emails can be scheduled up to ${MAX_SCHEDULE_DAYS} days ahead`,
       });
       return z.NEVER;
@@ -684,15 +685,8 @@ export const ActionSchemas = {
             }),
           ],
           {
-            errorMap: (issue, ctx) => {
-              if (issue.code === z.ZodIssueCode.invalid_union) {
-                return {
-                  message:
+            error:
                     'Invalid "from" field. Expected a valid email string (e.g., "hello@example.com") or an object with an email field and optional name (e.g., {email: "hello@example.com", name: "My App"})',
-                };
-              }
-              return {message: ctx.defaultError};
-            },
           },
         )
         .optional(),
@@ -736,7 +730,7 @@ export const ActionSchemas = {
       // Validate that either template or subject+body are provided
       if (!data.template && !(data.subject && data.body)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'Either template ID or both subject and body are required',
           path: ['template'],
         });
@@ -747,7 +741,7 @@ export const ActionSchemas = {
       // unrelated emails.
       if (data.delivery?.throttle && !data.template && !data.delivery.throttle.key) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'Sends without a template need delivery.throttle.key to name what is being throttled',
           path: ['delivery', 'throttle', 'key'],
         });
@@ -760,7 +754,7 @@ export const ActionSchemas = {
         const totalBase64Length = data.attachments.reduce((sum, att) => sum + att.content.length, 0);
         if (totalBase64Length > maxBase64Length) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             message: `Total attachment size must not exceed ${maxSizeMb}MB`,
             path: ['attachments'],
           });

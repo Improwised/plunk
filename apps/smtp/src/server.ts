@@ -280,6 +280,10 @@ async function handleAuth(
       return callback(new Error('Invalid username'));
     }
 
+    if (!auth.password) {
+      return callback(new Error('Invalid API key'));
+    }
+
     // Validate API key (project secret)
     const project = await prisma.project.findUnique({
       where: {
