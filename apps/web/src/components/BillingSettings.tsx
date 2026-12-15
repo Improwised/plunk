@@ -5,7 +5,7 @@ import {Badge, Button, cn, Input, Skeleton} from '@plunk/ui';
 import {Ban, CircleAlert, CircleCheck, CreditCard, Download, ExternalLink, Receipt, RefreshCw, TriangleAlert} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {useEffect, useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {type Resolver, useForm} from 'react-hook-form';
 import {toast} from 'sonner';
 import type {z} from 'zod';
 
@@ -342,7 +342,11 @@ function PaidUsage({
     transactional: limits.transactional.limit,
     inbound: limits.inbound.limit,
   });
-  const form = useForm<LimitsFormValues>({resolver: zodResolver(BillingLimitSchemas.update), defaultValues: values()});
+  const form = useForm<LimitsFormValues>({
+    // The schema coerces, so its input type is unknown; the form only ever holds numbers or null
+    resolver: zodResolver(BillingLimitSchemas.update) as Resolver<LimitsFormValues>,
+    defaultValues: values(),
+  });
   useEffect(() => {
     if (!editing) form.reset(values());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset to the saved limits whenever they change outside editing

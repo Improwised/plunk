@@ -685,7 +685,7 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
   const form = useForm<{domain: string}>({
     // One field, so any schema failure means the same thing to the user.
     resolver: zodResolver(DomainSchemas.create.omit({projectId: true}), {
-      errorMap: () => ({message: 'Enter a domain, like example.com.'}),
+      error: () => 'Enter a domain, like example.com.',
     }),
     defaultValues: {domain: ''},
   });
