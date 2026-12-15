@@ -13,6 +13,7 @@ import {
 import fs from 'fs';
 import path from 'path';
 
+import {authenticate} from './auth.js';
 import {prisma} from './database/prisma.js';
 
 // Environment variables
@@ -275,32 +276,14 @@ async function handleAuth(
   callback: (err: Error | null | undefined, response?: SMTPServerAuthenticationResponse) => void,
 ): Promise<void> {
   try {
-    // Username must be 'plunk'
-    if (auth.username?.toLowerCase() !== 'plunk') {
-      return callback(new Error('Invalid username'));
-    }
+    const result = await authenticate(prisma, auth.username, auth.password);
 
-    if (!auth.password) {
-      return callback(new Error('Invalid API key'));
-    }
-
-    // Validate API key (project secret)
-    const project = await prisma.project.findUnique({
-      where: {
-        secret: auth.password,
-      },
-      select: {
-        id: true,
-        secret: true,
-      },
-    });
-
-    if (!project) {
-      return callback(new Error('Invalid API key'));
+    if ('error' in result) {
+      return callback(new Error(result.error));
     }
 
     // Store the API key in the session for later use
-    callback(null, {user: project.secret});
+    callback(null, {user: result.secret});
   } catch (error) {
     signale.error('Authentication error:', error);
     callback(new Error('Authentication failed'));
