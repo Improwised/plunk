@@ -91,3 +91,28 @@ export async function checkSmtpSender(key: SmtpKey, address: string): Promise<vo
     throw new SmtpAuthError('This API key is not allowed to send from this domain', 550);
   }
 }
+
+/**
+ * The SMTP username: `plunk`, or an address the key may send from. Some apps only take username, password, port
+ * and server, and send the username as the From address. Failures are 535.
+ */
+export async function checkSmtpUsername(key: SmtpKey, username: string | null | undefined): Promise<void> {
+  const name = (username ?? '').trim().toLowerCase();
+  if (name === 'plunk') {
+    return;
+  }
+
+  const [local, domain, ...rest] = name.split('@');
+  if (local && domain && rest.length === 0) {
+    try {
+      await checkSmtpSender(key, name);
+      return;
+    } catch (error) {
+      if (!(error instanceof SmtpAuthError)) {
+        throw error;
+      }
+    }
+  }
+
+  throw new SmtpAuthError('Invalid username', 535);
+}

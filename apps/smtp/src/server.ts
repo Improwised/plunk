@@ -13,7 +13,7 @@ import {
 import fs from 'fs';
 import path from 'path';
 
-import {authenticateSmtpKey, checkSmtpSender, SmtpAuthError} from './auth.js';
+import {authenticateSmtpKey, checkSmtpSender, checkSmtpUsername, SmtpAuthError} from './auth.js';
 import type {SmtpKey} from './auth.js';
 import {extractCustomHeaders, toApiAttachments} from './message.js';
 
@@ -276,11 +276,8 @@ async function handleAuth(
   callback: (err: Error | null | undefined, response?: SMTPServerAuthenticationResponse) => void,
 ): Promise<void> {
   try {
-    if (auth.username?.toLowerCase() !== 'plunk') {
-      return callback(withResponseCode(new Error('Invalid username'), 535));
-    }
-
     const key = await authenticateSmtpKey(auth.password ?? '');
+    await checkSmtpUsername(key, auth.username);
 
     session.apiKey = key;
     callback(null, {user: key.apiKeyId});
