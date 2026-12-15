@@ -125,7 +125,7 @@ export class Activity {
    * Download one attachment of an email, by its position in the preview's list
    */
   @Get('emails/:id/attachments/:index')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
   @CatchAsync
   public async getEmailAttachment(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
