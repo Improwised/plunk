@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
 import {factories} from '../../../../test/helpers';
-import {authenticateSmtpKey, checkSmtpSender, SmtpAuthError} from '../auth.js';
+import {authenticateSmtpKey, checkSmtpSender, checkSmtpUsername, SmtpAuthError} from '../auth.js';
 
 async function refusal(promise: Promise<unknown>): Promise<SmtpAuthError> {
   try {
@@ -66,5 +66,66 @@ describe('SMTP key checks', () => {
     const key = await authenticateSmtpKey(legacySecret);
 
     expect((await refusal(checkSmtpSender(key, 'hi@theirs.com'))).responseCode).toBe(550);
+  });
+});
+
+/**
+ * Some apps only take username, password, port and server, and send the username as the From address.
+ * So besides `plunk`, the username may be an address the key is allowed to send from.
+ */
+describe('SMTP username', () => {
+  let projectId: string;
+
+  beforeEach(async () => {
+    projectId = (await factories.createProject()).id;
+    await factories.createDomain({projectId, domain: 'mail.example.com', verified: true});
+    await factories.createDomain({projectId, domain: 'pending.example.com', verified: false});
+  });
+
+  it('accepts plunk, in any case', async () => {
+    const apiKey = await factories.createApiKey({projectId});
+    const key = await authenticateSmtpKey(apiKey.key);
+
+    await expect(checkSmtpUsername(key, 'plunk')).resolves.toBeUndefined();
+    await expect(checkSmtpUsername(key, 'PLUNK')).resolves.toBeUndefined();
+  });
+
+  it('accepts an address at a verified domain of the project, in any case', async () => {
+    const apiKey = await factories.createApiKey({projectId});
+    const key = await authenticateSmtpKey(apiKey.key);
+
+    await expect(checkSmtpUsername(key, 'orders@mail.example.com')).resolves.toBeUndefined();
+    await expect(checkSmtpUsername(key, 'Orders@Mail.Example.COM')).resolves.toBeUndefined();
+  });
+
+  it('refuses unverified, foreign, malformed and other usernames with 535', async () => {
+    const elsewhere = await factories.createProject();
+    await factories.createDomain({projectId: elsewhere.id, domain: 'theirs.example.com', verified: true});
+    const apiKey = await factories.createApiKey({projectId});
+    const key = await authenticateSmtpKey(apiKey.key);
+
+    for (const username of [
+      'orders@pending.example.com',
+      'orders@theirs.example.com',
+      'admin',
+      '',
+      undefined,
+      'orders@',
+      '@mail.example.com',
+      'a@b@mail.example.com',
+    ]) {
+      const error = await refusal(checkSmtpUsername(key, username));
+      expect(error.responseCode).toBe(535);
+      expect(error.message).toBe('Invalid username');
+    }
+  });
+
+  it("refuses an address outside the key's domain limit with 535", async () => {
+    const allowed = await factories.createDomain({projectId, domain: 'allowed.example.com', verified: true});
+    const apiKey = await factories.createApiKey({projectId, domainIds: [allowed.id]});
+    const key = await authenticateSmtpKey(apiKey.key);
+
+    await expect(checkSmtpUsername(key, 'orders@allowed.example.com')).resolves.toBeUndefined();
+    expect((await refusal(checkSmtpUsername(key, 'orders@mail.example.com'))).responseCode).toBe(535);
   });
 });
